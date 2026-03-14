@@ -1,0 +1,16 @@
+{
+  "$id": "https://nubeBoost.ai/schemas/product.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["id","title","price"],
+  "properties": {
+    "id": { "type": "string" },
+    "title": { "type": "string" },
+    "description": { "type": ["string", "null"] },
+    "price": { "type": "number" },
+    "currency": { "type": "string" },
+    "sku": { "type": ["string","null"] },
+    "stock": { "type": ["integer","null"] },
+    "vendor_id": { "type": ["string","null"] }
+  }
+}

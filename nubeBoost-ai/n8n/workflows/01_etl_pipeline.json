@@ -1,0 +1,9 @@
+{
+  "name": "01_etl_pipeline",
+  "nodes": [
+    { "name": "Cron", "type": "n8n-nodes-base.cron", "notes": "Every hour" },
+    { "name": "Trigger Extraction", "type": "n8n-nodes-base.httpRequest", "notes": "POST /stores/:id/trigger-extraction" },
+    { "name": "Wait Redis", "type": "n8n-nodes-base.wait", "notes": "Wait for extraction:complete (manual)" },
+    { "name": "Analyze", "type": "n8n-nodes-base.httpRequest", "notes": "POST /analyze to analytics" }
+  ]
+}

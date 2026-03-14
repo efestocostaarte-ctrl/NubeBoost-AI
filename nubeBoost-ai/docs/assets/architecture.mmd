@@ -1,0 +1,27 @@
+graph LR
+  subgraph Infra
+    Postgres[Postgres_DB]
+    Redis[Redis]
+  end
+
+  subgraph Services
+    Extractor[Extractor_ETL]
+    Analytics[Analytics]
+    APIGW[API_Gateway]
+    WhatsApp[WhatsApp_Bot]
+    Frontend[Frontend]
+    n8n[n8n]
+  end
+
+  TiendaNube[Tiendanube_API]
+
+  TiendaNube --> Extractor
+  Extractor --> Postgres
+  Extractor --> Redis
+  Analytics --> Postgres
+  Analytics --> Redis
+  APIGW --> Analytics
+  Frontend --> APIGW
+  WhatsApp --> APIGW
+  n8n --> APIGW
+  APIGW --> OpenAI

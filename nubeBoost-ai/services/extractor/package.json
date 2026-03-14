@@ -1,0 +1,26 @@
+{
+  "name": "nubeboost-extractor",
+  "version": "0.1.0",
+  "main": "src/scheduler.js",
+  "scripts": {
+    "start": "node src/scheduler.js",
+    "test": "jest --runInBand"
+  },
+  "dependencies": {
+    "axios": "^1.4.0",
+    "node-cron": "^3.0.0",
+    "ioredis": "^5.0.0",
+    "pg": "^8.8.0"
+  }
+  ,
+  "devDependencies": {
+    "jest": "^29.0.0",
+    "nock": "^13.3.0"
+  }
+  ,
+  "jest": {
+    "testMatch": [
+      "**/?(*.)+(test).[jt]s?(x)"
+    ]
+  }
+}

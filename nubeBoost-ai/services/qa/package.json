@@ -1,0 +1,8 @@
+{
+  "name": "nubeboost-qa",
+  "version": "0.1.0",
+  "main": "generate_tests.js",
+  "scripts": {
+    "generate-tests": "node generate_tests.js"
+  }
+}

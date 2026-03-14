@@ -1,0 +1,80 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database:/docker-entrypoint-initdb.d
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  extractor:
+    build: ./services/extractor
+    environment:
+      - NODE_ENV=development
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+    depends_on:
+      - postgres
+      - redis
+
+  analytics:
+    build: ./services/analytics
+    ports:
+      - "8000:8000"
+    environment:
+      - POSTGRES_HOST=postgres
+      - API_INTERNAL_SECRET=clave_secreta_entre_servicios
+    depends_on:
+      - postgres
+    volumes:
+      - ./services/analytics/models:/app/services/analytics/models
+
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+    depends_on:
+      - postgres
+      - redis
+
+  whatsapp-bot:
+    build: ./services/whatsapp-bot
+    ports:
+      - "3001:3001"
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+      - api-gateway
+
+  n8n:
+    image: n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
+    depends_on:
+      - api-gateway
+  frontend:
+    build: ./services/frontend
+    ports:
+      - "5173:80"
+    environment:
+      - VITE_API_BASE=/api
+    depends_on:
+      - api-gateway
+    restart: unless-stopped

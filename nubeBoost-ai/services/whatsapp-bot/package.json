@@ -1,0 +1,15 @@
+{
+  "name": "nubeboost-whatsapp-bot",
+  "version": "0.1.0",
+  "main": "src/webhook.js",
+  "scripts": {
+    "start": "node src/webhook.js",
+    "test": "echo \"No tests\" && exit 0"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ioredis": "^5.0.0",
+    "axios": "^1.4.0",
+    "twilio": "^4.12.0"
+  }
+}

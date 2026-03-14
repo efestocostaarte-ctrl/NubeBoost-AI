@@ -1,0 +1,10 @@
+{
+  "name": "03_weekly_report",
+  "nodes": [
+    { "name": "Cron Weekly", "type": "n8n-nodes-base.cron", "notes": "Every Monday 9:00" },
+    { "name": "Postgres Get Stores", "type": "n8n-nodes-base.postgres", "notes": "Get active stores" },
+    { "name": "Loop Stores", "type": "n8n-nodes-base.splitInBatches", "notes": "For each store" },
+    { "name": "Get Metrics", "type": "n8n-nodes-base.httpRequest", "notes": "Call /analyze" },
+    { "name": "Send WhatsApp", "type": "n8n-nodes-base.httpRequest", "notes": "Send report via WhatsApp" }
+  ]
+}

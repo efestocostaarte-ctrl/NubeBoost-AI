@@ -1,0 +1,9 @@
+{
+	"info": { "name": "NubeBoost API Gateway" },
+	"item": [
+		{ "name": "Health", "request": { "method": "GET", "url": "http://localhost:3000/health" } },
+		{ "name": "Register Store", "request": { "method": "POST", "url": "http://localhost:3000/stores/register", "body": { "store_id": "demo_store_hackathon", "access_token": "demo_token" } } },
+		{ "name": "Trigger Extraction", "request": { "method": "POST", "url": "http://localhost:3000/stores/demo_store_hackathon/trigger-extraction" } },
+		{ "name": "Get Metrics", "request": { "method": "GET", "url": "http://localhost:3000/stores/demo_store_hackathon/metrics" } }
+	]
+}

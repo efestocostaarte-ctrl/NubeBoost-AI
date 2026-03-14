@@ -1,0 +1,97 @@
+flowchart LR
+  %% Infra
+  subgraph Infra [Infrastructure]
+    Postgres[(Postgres DB)]
+    Redis[(Redis Cache / Queue)]
+    Storage[(Analytics Storage - models & artifacts)]
+  end
+
+  %% Services
+  subgraph Services [Services]
+    Extractor[Extractor ETL]
+    IngestWorker[Ingest Worker]
+    Analytics[Analytics]
+    APIGW[API Gateway]
+    WhatsApp[WhatsApp Bot]
+    n8n[n8n]
+    Frontend[Frontend]
+  end
+
+  %% External
+  TiendaNube[Tiendanube API]
+  OpenAI[OpenAI LLM]
+  Twilio[Twilio WhatsApp Provider]
+
+  %% Flows: extraction
+  TiendaNube -->|REST API / orders, products| Extractor
+  Extractor -->|INSERT raw_products/raw_orders| Postgres
+  Extractor -->|LPUSH ingest_queue payload| Redis
+
+  %% Ingest pipeline
+  Redis -->|BLPOP ingest_queue| IngestWorker
+  IngestWorker -->|validate jsonschema| IngestWorker
+  IngestWorker -->|predict_category Categorizer| IngestWorker
+  IngestWorker -->|persist processed JSON| Storage
+  IngestWorker -->|optionally INSERT aggregated| Postgres
+
+  %% Analytics
+  Analytics -->|reads history| Postgres
+  Analytics -->|cache pubsub| Redis
+  Analytics -->|models loaded from Storage| Storage
+  Analytics -->|exposes analyze and predict-category| APIGW
+
+  %% API gateway flows
+  Frontend -->|HTTP API requests| APIGW
+  WhatsApp -->|webhook POST| APIGW
+  n8n -->|workflow HTTP| APIGW
+  APIGW -->|POST analyze proxy| Analytics
+  APIGW -->|POST chat - heuristics or analytics| Analytics
+  APIGW -->|LLM enrichment optional| OpenAI
+  APIGW -->|formatters to WhatsApp| WhatsApp
+
+  %% Outbound to providers
+  WhatsApp -->|send message via API| Twilio
+  APIGW -->|OpenAI API calls (if enabled)| OpenAI
+
+  %% Token and secrets flows (annotations)
+  classDef token fill:#fff9db,stroke:#f59e0b,color:#92400e
+  classDef secret fill:#fff1f2,stroke:#ef4444,color:#7f1d1d
+
+  %% Represent token stores
+  APIGW -.->|stores/reads| Postgres
+  note right of APIGW
+    Tokens/Secrets used by Gateway:
+    - API_INTERNAL_SECRET (x-api-key) for internal calls
+    - OPENAI_API_KEY for LLM calls (optional)
+  end
+
+  Extractor -.->|uses| Postgres
+  note left of Extractor
+    Extractor stores per-store credentials:
+    - store_access_token (per-store)
+    - refresh_token (if applicable)
+    These are kept encrypted in DB / vault
+  end
+
+  WhatsApp -.->|uses| Twilio
+  note right of WhatsApp
+    WhatsApp Provider creds:
+    - TWILIO_AUTH_TOKEN / ACCOUNT_SID or Meta credentials
+    Kept in env or secure store
+  end
+
+  %% Dataflow of tokens in requests
+  Frontend -->|user-driven requests| APIGW
+  APIGW -->|internal call with header x-api-key: API_INTERNAL_SECRET| Analytics
+  APIGW -.->|if using store context| Postgres
+
+  %% Additional notes block
+  classDef notes fill:#f8fafc,stroke:#e2e8f0,color:#0f172a
+  Notes[Notas]:::notes
+
+  Storage --> Notes
+
+  %% layout hints
+  style Infra fill:#f1f5f9,stroke:#cbd5e1
+  style Services fill:#ffffff,stroke:#e6eef8
+  style Notes stroke:#cbd5e1

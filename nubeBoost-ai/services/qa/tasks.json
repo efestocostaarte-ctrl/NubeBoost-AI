@@ -1,0 +1,22 @@
+[
+  {
+    "service": "extractor",
+    "test": "C:\\Users\\dsier\\OneDrive\\Documentos\\proyecto tienda nube\\nubeBoost-ai\\services\\extractor\\src\\__tests__\\smoke.test.js",
+    "status": "created"
+  },
+  {
+    "service": "analytics",
+    "test": "C:\\Users\\dsier\\OneDrive\\Documentos\\proyecto tienda nube\\nubeBoost-ai\\services\\analytics\\src\\__tests__\\smoke.test.js",
+    "status": "created"
+  },
+  {
+    "service": "api-gateway",
+    "test": "C:\\Users\\dsier\\OneDrive\\Documentos\\proyecto tienda nube\\nubeBoost-ai\\services\\api-gateway\\src\\__tests__\\smoke.test.js",
+    "status": "created"
+  },
+  {
+    "service": "whatsapp-bot",
+    "test": "C:\\Users\\dsier\\OneDrive\\Documentos\\proyecto tienda nube\\nubeBoost-ai\\services\\whatsapp-bot\\src\\__tests__\\smoke.test.js",
+    "status": "created"
+  }
+]

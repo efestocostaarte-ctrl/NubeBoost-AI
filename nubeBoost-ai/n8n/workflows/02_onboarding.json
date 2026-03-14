@@ -1,0 +1,9 @@
+{
+  "name": "02_onboarding",
+  "nodes": [
+    { "name": "Webhook New Store", "type": "n8n-nodes-base.webhook", "notes": "POST /n8n/new-store" },
+    { "name": "Register Store", "type": "n8n-nodes-base.httpRequest", "notes": "POST /stores/register" },
+    { "name": "Trigger Extraction", "type": "n8n-nodes-base.httpRequest", "notes": "Trigger first extraction" },
+    { "name": "Send Welcome", "type": "n8n-nodes-base.httpRequest", "notes": "Call WhatsApp send" }
+  ]
+}

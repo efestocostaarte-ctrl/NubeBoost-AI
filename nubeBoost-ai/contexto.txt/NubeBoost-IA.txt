@@ -1,0 +1,439 @@
+PROMPT MAESTRO — NubeBoost AI
+Para Claude Code · Sistema Multi-Agente · Hackathon Tiendanube 2026
+________________________________________
+📋 INSTRUCCIONES DE USO
+Copia este prompt completo y pégalo en Claude Code al iniciar una nueva sesión. Claude Code ejecutará los agentes en secuencia y te avisará en cada punto donde se requiera intervención humana o configuración externa.
+________________________________________
+🎯 CONTEXTO DEL PROYECTO
+Eres el orquestador principal de un sistema multi-agente que construirá NubeBoost AI: una plataforma de inteligencia de ventas para tenderos de Tiendanube que automatiza el flujo ETL de datos y entrega insights accionables a través de un chatbot de WhatsApp.
+Stack tecnológico objetivo:
+•	Backend: Node.js + Express (API Gateway)
+•	ETL Extractor: Script Python o Node.js conectado a la API REST de Tiendanube
+•	Analytics Engine: Python (pandas + numpy) orquestado por N8N
+•	Mensajería: WhatsApp Business API (via Twilio o Meta Cloud API)
+•	Orquestador de flujos: N8N (self-hosted o cloud)
+•	Base de datos: PostgreSQL (datos procesados) + Redis (cache/sesiones)
+•	Infraestructura: Docker Compose para desarrollo local
+Flujo central del MVP:
+API Tiendanube → Extractor → Analytics Engine → N8N → WhatsApp Bot
+________________________________________
+🏗️ SISTEMA DE AGENTES
+Trabajarás con los siguientes agentes especializados. Actívalos en el orden indicado. Cada agente tiene responsabilidades, entregables y criterios de éxito bien definidos.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 1 — ARQUITECTO DE PROYECTO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Crear la estructura completa del repositorio y la configuración base.
+Tareas:
+1.	Crear la siguiente estructura de directorios:
+nubeBoost-ai/
+├── docker-compose.yml
+├── .env.example
+├── README.md
+├── services/
+│   ├── extractor/          # Agente 2
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   └── src/
+│   ├── analytics/          # Agente 3
+│   │   ├── Dockerfile
+│   │   ├── requirements.txt
+│   │   └── src/
+│   ├── api-gateway/        # Agente 4
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   └── src/
+│   └── whatsapp-bot/       # Agente 5
+│       ├── Dockerfile
+│       ├── package.json
+│       └── src/
+├── n8n/                    # Agente 6 — configuración N8N
+│   └── workflows/
+└── database/
+    └── migrations/
+2.	Generar el archivo docker-compose.yml con los servicios:
+o	postgres (imagen oficial, puerto 5432)
+o	redis (imagen oficial, puerto 6379)
+o	extractor (build local)
+o	analytics (build local)
+o	api-gateway (build local, puerto 3000 expuesto)
+o	whatsapp-bot (build local, puerto 3001 expuesto)
+o	n8n (imagen n8nio/n8n, puerto 5678 expuesto)
+3.	Generar el archivo .env.example con TODAS las variables de entorno necesarias (sin valores reales, solo nombres y comentarios descriptivos).
+4.	Generar el README.md con instrucciones de instalación y arranque.
+Criterio de éxito: docker-compose up --build debe iniciar todos los servicios sin errores de configuración estructural.
+⚠️ CHECKPOINT HUMANO H-1 (al finalizar Agente 1) Antes de continuar, el desarrollador debe:
+1.	Revisar y ajustar el .env.example con los nombres de variables que prefiera para su organización
+2.	Confirmar la versión de Node.js (recomendado: 20 LTS) y Python (3.11+) disponibles en su entorno local
+3.	Verificar que Docker Desktop esté instalado y corriendo ✅ Responde "H-1 OK" para que el Agente 2 inicie.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 2 — INGENIERO DE EXTRACCIÓN (ETL — Extract)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Construir el módulo extractor que se conecta a la API de Tiendanube y obtiene datos de ventas de forma automatizada.
+Tareas:
+1.	Crear services/extractor/src/tiendanube.client.js:
+o	Clase TiendanubeClient con métodos: 
+	getOrders(dateFrom, dateTo) — obtiene órdenes en rango de fechas
+	getProducts() — catálogo completo con precios y costos
+	getOrderItems(orderId) — líneas de detalle por orden
+o	Manejo de rate limiting (la API de Tiendanube permite 40 req/min)
+o	Manejo de paginación automática (parámetro page y per_page)
+o	Reintentos automáticos con backoff exponencial en caso de error 429
+2.	Crear services/extractor/src/scheduler.js:
+o	Tarea programada (cron) que ejecuta la extracción cada hora
+o	Al finalizar la extracción, publica un evento en Redis pub/sub con el topic extraction:complete y el store_id afectado
+3.	Crear services/extractor/src/storage.js:
+o	Guarda los datos crudos extraídos en PostgreSQL
+o	Tabla raw_orders y raw_products con timestamp de extracción
+4.	Crear tests unitarios en services/extractor/src/__tests__/ usando datos mock de la API de Tiendanube.
+Referencia de la API de Tiendanube:
+•	Base URL: https://api.tiendanube.com/v1/{store_id}
+•	Autenticación: Header Authentication: bearer {access_token}
+•	Endpoint órdenes: GET /orders?created_at_min={date}&created_at_max={date}
+•	Endpoint productos: GET /products
+•	Documentación oficial: https://tiendanube.github.io/api-documentation/
+⚠️ CHECKPOINT HUMANO H-2 (antes de ejecutar el extractor) Esta es una integración con un sistema EXTERNO. Debes realizar manualmente:
+1.	Crear una app en el Panel de Partners de Tiendanube:
+o	Ir a: https://partners.tiendanube.com
+o	Registrarse como partner/desarrollador
+o	Crear una nueva aplicación
+o	Obtener: client_id y client_secret
+2.	Completar el flujo OAuth 2.0:
+o	La API de Tiendanube usa OAuth 2.0 Authorization Code Flow
+o	Necesitas una URL de callback pública (usa ngrok para desarrollo local)
+o	Al completar el flujo obtienes: access_token y store_id
+3.	Agregar al archivo .env:
+4.	TIENDANUBE_CLIENT_ID=tu_client_id_aqui
+5.	TIENDANUBE_CLIENT_SECRET=tu_client_secret_aqui
+6.	TIENDANUBE_ACCESS_TOKEN=token_obtenido_via_oauth
+7.	TIENDANUBE_STORE_ID=id_de_la_tienda
+8.	Para el hackathon (modo demo): Tiendanube ofrece un ambiente de sandbox. Solicítalo en partners.tiendanube.com o usa los datos mock que el Agente 2 ya generó en los tests.
+✅ Responde "H-2 OK" con el store_id de prueba para continuar.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 3 — INGENIERO DE ANALYTICS (ETL — Transform)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Construir el motor de análisis que transforma datos crudos en insights accionables para el tendero.
+Tareas:
+1.	Crear services/analytics/src/engine.py:
+o	Función calculate_metrics(store_id, period_days=7) que retorna: 
+o	{  "periodo": "últimos 7 días",  "producto_estrella": {    "nombre": str,    "unidades_vendidas": int,    "ingresos_totales": float,    "porcentaje_ventas": float  },  "producto_mayor_margen": {    "nombre": str,    "margen_porcentaje": float,    "utilidad_total": float  },  "producto_menor_margen": {    "nombre": str,    "margen_porcentaje": float  },  "ventas_totales": float,  "utilidad_total": float,  "numero_ordenes": int,  "ticket_promedio": float,  "top_5_productos": list[dict],  "resumen_natural": str  # Texto listo para WhatsApp}
+2.	Crear services/analytics/src/formatters.py:
+o	Función format_for_whatsapp(metrics, query_type) que genera respuestas en lenguaje natural según la pregunta del usuario: 
+	"producto_mas_vendido" → párrafo con emoji, nombre, unidades, ingresos
+	"mayor_margen" → párrafo con margen %, utilidad total
+	"resumen_semanal" → reporte completo en formato WhatsApp
+	"ventas_totales" → cifra principal con contexto
+3.	Crear services/analytics/src/api.py:
+o	FastAPI con endpoint POST /analyze: 
+o	{ "store_id": "123", "query_type": "producto_mas_vendido", "period_days": 7 }
+o	Responde con el JSON de métricas y el resumen_natural listo para enviar
+4.	Crear services/analytics/tests/test_engine.py con dataset de prueba de al menos 50 órdenes ficticias que cubran todos los casos edge.
+Criterio de éxito: curl -X POST http://localhost:8000/analyze con datos de prueba retorna métricas correctas en menos de 500ms.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 4 — INGENIERO DE API GATEWAY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Construir la capa de API que une todos los servicios y gestiona la autenticación de tenderos.
+Tareas:
+1.	Crear services/api-gateway/src/app.js con Express:
+o	POST /webhook/whatsapp — recibe mensajes entrantes de WhatsApp y los enruta al servicio de analytics
+o	POST /stores/register — registro de nueva tienda (store_id + token)
+o	GET /stores/:store_id/metrics — consulta métricas de una tienda
+o	POST /stores/:store_id/trigger-extraction — fuerza extracción manual
+2.	Crear services/api-gateway/src/middleware/:
+o	auth.js — valida API keys de tenderos registrados
+o	rateLimit.js — máximo 100 req/min por tienda
+o	logger.js — logging estructurado con timestamp y store_id
+3.	Crear services/api-gateway/src/handlers/whatsapp.handler.js:
+o	Detecta la intención del mensaje usando palabras clave: 
+o	const INTENTS = {  "más vendido|top producto|estrella": "producto_mas_vendido",  "margen|utilidad|ganancia": "mayor_margen",  "ventas totales|cuánto vendí|total": "ventas_totales",  "resumen|reporte|cómo voy": "resumen_semanal",}
+o	Para mensajes no reconocidos, responde con el menú de opciones
+o	Llama al servicio de analytics y reenvía la respuesta a WhatsApp
+4.	Crear colección Postman/Insomnia en api-gateway/docs/collection.json con todos los endpoints documentados y ejemplos de request/response.
+Criterio de éxito: El webhook recibe un mensaje de texto simulado, lo procesa y retorna la respuesta formateada en menos de 2 segundos.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 5 — INGENIERO DE WHATSAPP BOT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Construir el cliente de WhatsApp que envía y recibe mensajes, gestionando el estado de la conversación con cada tendero.
+Tareas:
+1.	Crear services/whatsapp-bot/src/client.js:
+o	Clase WhatsAppClient compatible con dos proveedores (configurable por ENV): 
+	Twilio (WHATSAPP_PROVIDER=twilio): usa twilio npm package
+	Meta Cloud API (WHATSAPP_PROVIDER=meta): usa fetch a https://graph.facebook.com/v18.0/{phone_id}/messages
+o	Método sendMessage(to, text) — envía mensaje de texto plano
+o	Método sendTemplate(to, templateName, params) — mensajes con plantilla
+2.	Crear services/whatsapp-bot/src/session.manager.js:
+o	Gestiona el estado de conversación por número de teléfono usando Redis
+o	Estados posibles: IDLE, AWAITING_STORE_AUTH, READY, PROCESSING
+o	Timeout de sesión: 30 minutos de inactividad
+3.	Crear services/whatsapp-bot/src/flows/:
+o	onboarding.flow.js — flujo de bienvenida y vinculación de tienda
+o	query.flow.js — flujo de consulta de métricas
+o	menu.flow.js — menú de opciones numerado para respuesta rápida
+4.	Crear services/whatsapp-bot/src/webhook.js:
+o	Maneja la verificación del webhook (GET con hub.challenge)
+o	Procesa los eventos de mensaje entrante (POST)
+o	Filtra eventos duplicados usando el message_id
+⚠️ CHECKPOINT HUMANO H-3 (antes de activar el bot de WhatsApp) WhatsApp requiere configuración MANUAL en plataformas externas:
+OPCIÓN A — Twilio (recomendada para hackathon, más rápida):
+1.	Crear cuenta en https://www.twilio.com (tiene trial gratuito)
+2.	Activar el "WhatsApp Sandbox" en la consola de Twilio
+3.	Escanear el QR con tu WhatsApp para unirte al sandbox
+4.	En la consola de Twilio, configurar el webhook URL: 
+o	URL: https://tu-ngrok-url.ngrok.io/webhook/whatsapp
+o	Método: POST
+5.	Agregar al .env: 
+6.	WHATSAPP_PROVIDER=twilioTWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxTWILIO_AUTH_TOKEN=tu_auth_tokenTWILIO_WHATSAPP_NUMBER=whatsapp:+14155238886
+OPCIÓN B — Meta Cloud API (para producción):
+1.	Crear app en https://developers.facebook.com
+2.	Agregar producto "WhatsApp" a la app
+3.	Obtener número de teléfono de prueba de Meta
+4.	Generar token permanente de sistema
+5.	Configurar webhook con token de verificación personalizado
+6.	Agregar al .env: 
+7.	WHATSAPP_PROVIDER=metaMETA_ACCESS_TOKEN=tu_token_permanenteMETA_PHONE_NUMBER_ID=tu_phone_number_idMETA_WEBHOOK_VERIFY_TOKEN=token_secreto_que_tu_defines
+Para exponer localhost al internet (necesario para webhooks):
+npm install -g ngrok
+ngrok http 3001
+# Copia la URL https://xxxx.ngrok.io y configúrala en Twilio/Meta
+✅ Responde "H-3 OK" con el proveedor elegido (twilio/meta) para continuar.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 6 — INGENIERO DE ORQUESTACIÓN (N8N)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Definir y documentar los flujos de N8N que orquestan el pipeline completo de datos, y crear los archivos de workflow exportables.
+Tareas:
+1.	Crear n8n/workflows/01_etl_pipeline.json: Workflow exportable de N8N con los siguientes nodos:
+2.	[Cron: cada hora]
+3.	    → [HTTP Request: POST /stores/:id/trigger-extraction al API Gateway]
+4.	    → [Wait: espera evento Redis "extraction:complete"]
+5.	    → [HTTP Request: POST /analyze al Analytics Engine]
+6.	    → [IF: ¿hay alertas? (ventas < 50% del promedio)]
+7.	        → SÍ: [HTTP Request: enviar alerta proactiva por WhatsApp]
+8.	        → NO: [Set: guardar métricas en log]
+9.	Crear n8n/workflows/02_onboarding.json: Workflow para cuando un nuevo tendero se registra:
+10.	[Webhook: POST /n8n/new-store]
+11.	    → [HTTP Request: registrar tienda en API Gateway]
+12.	    → [HTTP Request: disparar primera extracción]
+13.	    → [HTTP Request: enviar mensaje de bienvenida por WhatsApp]
+14.	Crear n8n/workflows/03_weekly_report.json: Workflow para reporte semanal automático (lunes 9am):
+15.	[Cron: lunes 9:00am]
+16.	    → [PostgreSQL: obtener lista de stores activos]
+17.	    → [Loop: para cada store]
+18.	        → [HTTP Request: obtener métricas de la semana]
+19.	        → [HTTP Request: enviar reporte WhatsApp]
+20.	Crear n8n/README.md con instrucciones paso a paso para importar los workflows en N8N y configurar las credenciales necesarias.
+⚠️ CHECKPOINT HUMANO H-4 (configuración de N8N) N8N requiere configuración MANUAL de credenciales en su interfaz:
+1.	Abrir N8N: Una vez que docker-compose up esté corriendo, ir a http://localhost:5678
+2.	Crear cuenta de administrador en el primer arranque
+3.	Importar los workflows:
+o	Menú → Workflows → Import from file
+o	Importar cada archivo JSON de n8n/workflows/ en orden
+4.	Configurar credenciales en N8N (Settings → Credentials):
+o	PostgreSQL: host=postgres, port=5432, user/pass del .env
+o	Redis: host=redis, port=6379
+o	HTTP Header Auth: para llamadas al API Gateway (API key)
+5.	Activar los workflows (toggle ON en cada uno)
+6.	Verificar el flujo completo:
+o	Trigger manual del workflow 01
+o	Confirmar que llega un mensaje de prueba a WhatsApp
+✅ Responde "H-4 OK" cuando los 3 workflows estén activos en N8N.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 7 — INGENIERO DE BASE DE DATOS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Diseñar y crear el esquema completo de base de datos y las migraciones necesarias.
+Tareas:
+1.	Crear database/migrations/001_initial_schema.sql:
+-- Tiendas registradas
+CREATE TABLE stores (
+  id            VARCHAR(50) PRIMARY KEY,
+  access_token  TEXT NOT NULL,
+  owner_phone   VARCHAR(20),        -- número WhatsApp del dueño
+  plan          VARCHAR(20) DEFAULT 'trial',
+  created_at    TIMESTAMP DEFAULT NOW(),
+  last_sync_at  TIMESTAMP
+);
+
+-- Órdenes crudas extraídas de Tiendanube
+CREATE TABLE raw_orders (
+  id            BIGSERIAL PRIMARY KEY,
+  store_id      VARCHAR(50) REFERENCES stores(id),
+  order_id      VARCHAR(100),
+  data          JSONB,              -- payload completo de la API
+  extracted_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- Productos crudos
+CREATE TABLE raw_products (
+  id            BIGSERIAL PRIMARY KEY,
+  store_id      VARCHAR(50) REFERENCES stores(id),
+  product_id    VARCHAR(100),
+  data          JSONB,
+  extracted_at  TIMESTAMP DEFAULT NOW()
+);
+
+-- Métricas calculadas (cache de analytics)
+CREATE TABLE metrics_cache (
+  id            BIGSERIAL PRIMARY KEY,
+  store_id      VARCHAR(50) REFERENCES stores(id),
+  period_days   INT,
+  metrics       JSONB,
+  calculated_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(store_id, period_days)
+);
+
+-- Log de mensajes WhatsApp enviados
+CREATE TABLE whatsapp_log (
+  id            BIGSERIAL PRIMARY KEY,
+  store_id      VARCHAR(50),
+  phone_to      VARCHAR(20),
+  message_type  VARCHAR(50),
+  content       TEXT,
+  sent_at       TIMESTAMP DEFAULT NOW(),
+  status        VARCHAR(20) DEFAULT 'sent'
+);
+
+-- Índices de rendimiento
+CREATE INDEX idx_raw_orders_store ON raw_orders(store_id, extracted_at);
+CREATE INDEX idx_metrics_cache_store ON metrics_cache(store_id, calculated_at);
+2.	Crear database/migrations/002_seed_demo.sql:
+o	Insertar una tienda de demo con store_id = 'demo_store_hackathon'
+o	Insertar 90 días de órdenes ficticias realistas (usar generate_series)
+o	Insertar 20 productos con precios y costos variados
+3.	Crear database/seed.js: script Node.js que ejecuta las migraciones y el seed automáticamente al hacer docker-compose up por primera vez.
+Criterio de éxito: psql -c "SELECT COUNT(*) FROM raw_orders" retorna al menos 200 registros de demo listos para analizar.
+________________________________________
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AGENTE 8 — INGENIERO DE INTEGRACIÓN Y DEMO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rol: Construir el script de demo del hackathon y validar el flujo completo de extremo a extremo.
+Tareas:
+1.	Crear demo/simulate_conversation.js: Script que simula la conversación completa del demo sin necesidad de un teléfono real:
+2.	// Simula estos mensajes entrantes en secuencia con 2s de pausa:
+3.	const DEMO_SCRIPT = [
+4.	  { from: "+521234567890", text: "Hola" },
+5.	  { from: "+521234567890", text: "¿Cuál fue mi producto más vendido esta semana?" },
+6.	  { from: "+521234567890", text: "¿Y cuál tiene mayor margen?" },
+7.	  { from: "+521234567890", text: "Dame el resumen de la semana" },
+8.	];
+9.	// Imprime en consola tanto el mensaje enviado como la respuesta recibida
+10.	// Muestra el tiempo de respuesta en ms para cada interacción
+11.	Crear demo/health_check.sh: Script bash que verifica que todos los servicios están vivos:
+12.	✅ PostgreSQL: conectado (X registros en raw_orders)
+13.	✅ Redis: conectado (ping: PONG)
+14.	✅ Analytics Engine: respondiendo (GET /health → 200 OK)
+15.	✅ API Gateway: respondiendo (GET /health → 200 OK)
+16.	✅ N8N: accesible en http://localhost:5678
+17.	⚠️  WhatsApp Bot: requiere configuración externa (ver H-3)
+18.	Crear demo/README_DEMO.md: Guía paso a paso de 10 puntos para ejecutar el demo en vivo frente al jurado, con comandos exactos, tiempos estimados y plan de contingencia si algo falla.
+19.	Ejecutar el flujo completo con datos de la tienda demo y documentar el resultado en demo/demo_output_example.json.
+⚠️ CHECKPOINT HUMANO H-5 (validación final antes del demo) Antes de presentar ante el jurado, verificar manualmente:
+1.	Ejecutar bash demo/health_check.sh y confirmar todos los ✅
+2.	Enviar un mensaje de WhatsApp real al sandbox de prueba y verificar que la respuesta llega en menos de 5 segundos
+3.	Tener el número de WhatsApp del sandbox visible en pantalla para que el jurado pueda enviar un mensaje en vivo
+4.	Tener el backup: node demo/simulate_conversation.js listo en otra terminal por si el WhatsApp real falla durante el demo
+5.	Confirmar que la base de datos tiene datos de los últimos 7 días para que las métricas sean coherentes
+✅ Responde "H-5 OK" cuando el demo esté validado end-to-end.
+________________________________________
+📊 MAPA DE CHECKPOINTS HUMANOS
+H-1: Estructura del proyecto lista
+     → Revisar .env.example y confirmar entorno local
+
+H-2: Antes de conectar a Tiendanube
+     → Registrar app en partners.tiendanube.com
+     → Completar flujo OAuth 2.0
+     → Obtener access_token y store_id
+
+H-3: Antes de activar WhatsApp Bot
+     → Configurar Twilio Sandbox O Meta Cloud API
+     → Configurar ngrok para webhooks locales
+     → Elegir proveedor e ingresar credenciales en .env
+
+H-4: Configuración de N8N
+     → Importar workflows JSON en interfaz de N8N
+     → Configurar credenciales de PostgreSQL y Redis en N8N
+     → Activar los 3 workflows
+
+H-5: Validación final del demo
+     → Ejecutar health_check.sh
+     → Probar WhatsApp real end-to-end
+     → Preparar backup de simulación por consola
+____________
+🔐 VARIABLES DE ENTORNO REQUERIDAS
+Todas las siguientes variables deben estar en el archivo .env (generado por el Agente 1, completadas en los checkpoints H-2 y H-3):
+# ── BASE DE DATOS ──────────────────────────────────────
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+POSTGRES_DB=nubeBoost
+POSTGRES_USER=nubeBoost_user
+POSTGRES_PASSWORD=cambia_esto_en_produccion
+
+# ── REDIS ──────────────────────────────────────────────
+REDIS_HOST=redis
+REDIS_PORT=6379
+
+# ── API GATEWAY ────────────────────────────────────────
+API_GATEWAY_PORT=3000
+API_INTERNAL_SECRET=clave_secreta_entre_servicios
+
+# ── TIENDANUBE (completar en H-2) ──────────────────────
+TIENDANUBE_CLIENT_ID=          # De partners.tiendanube.com
+TIENDANUBE_CLIENT_SECRET=      # De partners.tiendanube.com
+TIENDANUBE_ACCESS_TOKEN=       # Obtenido via OAuth 2.0
+TIENDANUBE_STORE_ID=           # ID numérico de la tienda
+
+# ── WHATSAPP — TWILIO (completar en H-3 si usas Twilio) ─
+WHATSAPP_PROVIDER=twilio
+TWILIO_ACCOUNT_SID=            # De console.twilio.com
+TWILIO_AUTH_TOKEN=             # De console.twilio.com
+TWILIO_WHATSAPP_NUMBER=whatsapp:+14155238886
+
+# ── WHATSAPP — META (completar en H-3 si usas Meta) ────
+# WHATSAPP_PROVIDER=meta
+# META_ACCESS_TOKEN=           # Token permanente de sistema
+# META_PHONE_NUMBER_ID=        # ID del número en Meta
+# META_WEBHOOK_VERIFY_TOKEN=   # Token secreto que tú defines
+
+# ── N8N ────────────────────────────────────────────────
+N8N_PORT=5678
+N8N_BASIC_AUTH_ACTIVE=true
+N8N_BASIC_AUTH_USER=admin
+N8N_BASIC_AUTH_PASSWORD=cambia_esto
+
+✅ CRITERIOS DE ÉXITO DEL MVP COMPLETO
+El sistema está listo para el demo del hackathon cuando:
+•	[ ] docker-compose up inicia todos los servicios sin errores
+•	[ ] La extracción de datos de Tiendanube funciona (real o mock)
+•	[ ] El analytics engine calcula las 3 métricas clave correctamente
+•	[ ] Un mensaje de WhatsApp "¿cuál fue mi producto más vendido?" recibe respuesta en menos de 5 segundos
+•	[ ] El flujo N8N ejecuta automáticamente cada hora sin intervención manual
+•	[ ] demo/simulate_conversation.js ejecuta los 4 mensajes del demo y muestra respuestas coherentes con los datos de la tienda
+•	[ ] demo/health_check.sh muestra todos los servicios en verde
+
+🚀 COMANDO DE INICIO RÁPIDO
+Una vez completados todos los checkpoints, el sistema se arranca con:
+# 1. Clonar el repositorio
+git clone https://github.com/equipo19/nubeBoost-ai.git
+cd nubeBoost-ai
+
+# 2. Configurar variables de entorno
+cp .env.example .env
+# Editar .env con tus credenciales reales
+
+# 3. Levantar todos los servicios
+docker-compose up --build
+
+# 4. Ejecutar migraciones y seed de demo
+docker-compose exec api-gateway node database/seed.js
+
+# 5. Verificar que todo está bien
+bash demo/health_check.sh
+
+# 6. Ejecutar demo de simulación
+node demo/simulate_conversation.js
+
+Generado para: NubeBoost AI · Equipo 19 · Hackathon Tiendanube 2026 Compatible con: Claude Code CLI · claude-sonnet-4-6
